@@ -5,10 +5,64 @@
 <title>Générateur de Pochoirs A4 — Anti-Îlots, STL (3D) & SVG (Laser)</title>
 <script src="https://cdn.jsdelivr.net/npm/opentype.js@1.3.4/dist/opentype.min.js"></script>
 <style>
-  :root { --bg: #18181f; --panel: #24242e; --input: #121217; --accent: #00b894; --svg-btn: #e17055; --warn: #fdcb6e; }
-  body { font-family: system-ui, -apple-system, sans-serif; background: var(--bg); color: #f0f0f5; max-width: 1140px; margin: 20px auto; padding: 0 20px; }
+  :root { --bg: #18181f; --panel: #24242e; --input: #121217; --accent: #00b894; --svg-btn: #e17055; --warn: #fdcb6e; --info: #0984e3; }
+  html { scroll-behavior: smooth; }
+  body { font-family: system-ui, -apple-system, sans-serif; background: var(--bg); color: #f0f0f5; max-width: 1140px; margin: 20px auto; padding: 0 20px 40px 20px; }
+  
+  /* Bandeau Boutons au-dessus du Titre */
+  .top-bar { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; margin-bottom: 20px; }
+  .tuto-nav-group { display: flex; gap: 10px; flex-wrap: wrap; width: 100%; }
+  .btn-tuto-jump {
+    background: var(--info); color: #fff; text-decoration: none;
+    padding: 10px 14px; border-radius: 8px; font-weight: bold; font-size: 0.85rem;
+    box-shadow: 0 4px 12px rgba(9, 132, 227, 0.3); display: inline-flex; align-items: center; gap: 6px;
+    transition: transform 0.15s, filter 0.15s;
+  }
+  .btn-tuto-jump.slicer-btn {
+    background: var(--svg-btn);
+    box-shadow: 0 4px 12px rgba(225, 112, 85, 0.3);
+  }
+  .btn-tuto-jump:hover { filter: brightness(1.12); transform: translateY(-1px); }
   h1 { font-size: 1.4rem; margin: 0 0 4px 0; }
-  .subtitle { color: #9a9ab0; font-size: 0.9rem; margin-bottom: 20px; }
+  .subtitle { color: #9a9ab0; font-size: 0.9rem; margin: 0; }
+
+  /* Pop-up (Modale) d'accueil Tutoriel */
+  .modal-overlay {
+    position: fixed; inset: 0; background: rgba(10, 10, 16, 0.82); backdrop-filter: blur(4px);
+    display: flex; justify-content: center; align-items: center; z-index: 9999; padding: 16px;
+  }
+  .modal-overlay.hidden { display: none; }
+  .modal-box {
+    background: var(--panel); border: 1px solid #3a3a4d; border-radius: 14px;
+    max-width: 440px; width: 100%; padding: 24px; text-align: center;
+    box-shadow: 0 15px 40px rgba(0, 0, 0, 0.65); animation: popIn 0.2s ease-out;
+  }
+  @keyframes popIn {
+    from { opacity: 0; transform: scale(0.94); }
+    to { opacity: 1; transform: scale(1); }
+  }
+  .modal-box h2 { margin: 0 0 10px 0; font-size: 1.25rem; color: #fff; }
+  .modal-box p { margin: 0 0 20px 0; font-size: 0.9rem; color: #b8b8cc; line-height: 1.5; }
+  .modal-actions { display: flex; flex-direction: column; align-items: center; gap: 12px; }
+  .btn-want-tuto {
+    background: linear-gradient(135deg, #00b894, #0984e3); color: #fff; border: none;
+    padding: 13px 26px; border-radius: 8px; font-size: 1rem; font-weight: bold;
+    cursor: pointer; width: 100%; box-shadow: 0 6px 18px rgba(0, 184, 148, 0.35);
+    transition: transform 0.15s, filter 0.15s;
+  }
+  .btn-want-tuto:hover { filter: brightness(1.1); transform: translateY(-1px); }
+  .btn-skip-tuto {
+    background: transparent; color: #8c8ca0; border: 1px solid #3a3a4a;
+    padding: 5px 12px; border-radius: 5px; font-size: 0.74rem; font-weight: normal;
+    cursor: pointer; transition: color 0.15s, border-color 0.15s;
+  }
+  .btn-skip-tuto:hover { color: #d0d0e0; border-color: #666; }
+  .modal-remember {
+    margin-top: 14px; display: inline-flex; align-items: center; gap: 6px;
+    font-size: 0.75rem; color: #7e7e94; cursor: pointer;
+  }
+  .modal-remember input { margin: 0; accent-color: var(--accent); }
+
   .grid { display: grid; grid-template-columns: 1.2fr 0.8fr; gap: 20px; align-items: start; }
   .panel { background: var(--panel); padding: 18px; border-radius: 10px; box-shadow: 0 4px 20px rgba(0,0,0,0.3); }
   .section-title { font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--accent); margin: 16px 0 8px 0; font-weight: bold; border-bottom: 1px solid #353545; padding-bottom: 4px; }
@@ -42,12 +96,86 @@
   canvas#a4Canvas { width: 100%; height: 100%; display: block; }
   .specs { font-size: 0.78rem; color: #999; margin-top: 12px; line-height: 1.45; border-top: 1px solid #353545; padding-top: 10px; }
   .sub-box { background: #1c1c24; padding: 10px; border-radius: 6px; margin-bottom: 8px; }
+
+  /* Boîte escamotable d'estimation */
+  details.estimator-box {
+    margin-top: 14px; background: #1c1c24; border: 1px solid #353545; border-radius: 8px;
+    text-align: left; overflow: hidden;
+  }
+  details.estimator-box summary {
+    padding: 10px 14px; font-size: 0.85rem; font-weight: bold; color: var(--accent);
+    cursor: pointer; list-style: none; display: flex; justify-content: space-between; align-items: center;
+    background: #181820; user-select: none;
+  }
+  details.estimator-box summary::-webkit-details-marker { display: none; }
+  details.estimator-box summary::after { content: "▼"; font-size: 0.75rem; transition: transform 0.2s; }
+  details.estimator-box[open] summary::after { transform: rotate(180deg); }
+  .estimator-content { padding: 12px 14px; font-size: 0.82rem; color: #dcdce6; border-top: 1px solid #353545; }
+  .est-block { background: #121217; padding: 8px 10px; border-radius: 6px; margin-bottom: 8px; border-left: 3px solid var(--accent); }
+  .est-block:last-of-type { margin-bottom: 6px; }
+  .est-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 5px; }
+  .est-val { color: #fff; font-weight: bold; }
+  .est-note { font-size: 0.75rem; color: #8e8ea0; margin-top: 6px; line-height: 1.35; }
+
+  /* Section Tutoriel en bas de page */
+  .tutorial-section { margin-top: 28px; background: var(--panel); padding: 24px; border-radius: 10px; box-shadow: 0 4px 20px rgba(0,0,0,0.3); }
+  .tutorial-header { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #353545; padding-bottom: 12px; margin-bottom: 18px; flex-wrap: wrap; gap: 10px; }
+  .tutorial-header h2 { margin: 0; font-size: 1.2rem; color: #fff; }
+  .tuto-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+  .tuto-card { background: #1c1c24; padding: 16px; border-radius: 8px; border: 1px solid #2e2e3a; scroll-margin-top: 20px; }
+  .tuto-card h3 { margin: 0 0 10px 0; font-size: 0.98rem; color: var(--accent); }
+  .tuto-card p, .tuto-card li { font-size: 0.86rem; color: #d0d0dc; line-height: 1.55; }
+  .tuto-card ul, .tuto-card ol { padding-left: 18px; margin: 8px 0; }
+  .tuto-card li { margin-bottom: 6px; }
+
+  /* Sélecteur de logiciel */
+  .soft-tabs { display: flex; gap: 8px; margin-bottom: 14px; flex-wrap: wrap; }
+  .soft-tab {
+    background: #121217; color: #aaa; border: 1px solid #3a3a4a; padding: 8px 12px;
+    border-radius: 6px; font-size: 0.82rem; font-weight: bold; cursor: pointer; flex: 1; text-align: center;
+  }
+  .soft-tab.active { background: var(--info); color: #fff; border-color: var(--info); }
+  .soft-tab.active.svg-tab { background: var(--svg-btn); border-color: var(--svg-btn); }
+  .soft-tab.active.gen-tab { background: var(--accent); color: #000; border-color: var(--accent); }
+  .soft-panel { display: none; }
+  .soft-panel.active { display: block; }
+  .color-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 4px; vertical-align: middle; }
+  code { background: #121217; padding: 2px 5px; border-radius: 4px; color: #74b9ff; font-size: 0.82rem; }
+
+  @media (max-width: 860px) {
+    .grid, .tuto-grid { grid-template-columns: 1fr; }
+  }
 </style>
 </head>
 <body>
 
-<h1>Générateur de Pochoirs A4 — Anti-Îlots, 3D (STL) & Laser (SVG)</h1>
-<div class="subtitle">Format A4 (210 × 297 mm) • Ponts automatiques sur îlots flottants • Export STL & SVG vectoriel</div>
+<!-- POP-UP D'ACCÈS AU TUTORIEL -->
+<div class="modal-overlay" id="tutoModal">
+  <div class="modal-box">
+    <h2>👋 Bienvenue sur le Générateur de Pochoirs</h2>
+    <p>Besoin d'aide pour configurer les ponts anti-îlots ou paramétrer vos fichiers <strong>STL (OrcaSlicer)</strong> et <strong>SVG (Inkscape / Laser)</strong> ?</p>
+    <div class="modal-actions">
+      <button type="button" class="btn-want-tuto" id="btnWantTuto">📖 Je veux le tuto</button>
+      <button type="button" class="btn-skip-tuto" id="btnSkipTuto">Je sais faire</button>
+    </div>
+    <label class="modal-remember">
+      <input type="checkbox" id="dontShowTutoAgain">
+      <span>Ne plus afficher ce message au démarrage</span>
+    </label>
+  </div>
+</div>
+
+<!-- EN-TÊTE INVERSÉ : BOUTONS EN HAUT, TITRE EN DESSOUS -->
+<div class="top-bar">
+  <div class="tuto-nav-group">
+    <a href="#tuto-utilisation" class="btn-tuto-jump">📖 Utilisation du site</a>
+    <a href="#tuto-slicer" class="btn-tuto-jump slicer-btn">⚙️ Slicer / Découpe</a>
+  </div>
+  <div>
+    <h1>Générateur de Pochoirs A4 — Anti-Îlots, 3D (STL) & Laser (SVG)</h1>
+    <div class="subtitle">Format A4 (210 × 297 mm) • Ponts automatiques sur îlots flottants • Export STL & SVG vectoriel</div>
+  </div>
+</div>
 
 <div class="grid">
   <div class="panel">
@@ -79,7 +207,7 @@
       </div>
       <div>
         <label>Ou police perso (.ttf / .otf)</label>
-        <input type="file" id="customFontFile" accept=".ttf,.otf,.woff">
+        <input type="file" id="customFontFile" accept="*/*">
       </div>
     </div>
 
@@ -169,8 +297,86 @@
       </div>
     </div>
     <div style="font-size:0.78rem; color:#888; margin-top:8px;">Gris foncé = matière • Blanc = découpe (peinture)</div>
+
+    <!-- BOÎTE ESCAMOTABLE D'ESTIMATION -->
+    <details class="estimator-box" id="estimatorBox">
+      <summary>📊 Estimation : Dimensions, Filament & Coût PLA</summary>
+      <div class="estimator-content" id="estimatorContent">
+        Calcul en cours...
+      </div>
+    </details>
   </div>
 </div>
+
+<!-- SECTION TUTORIEL -->
+<section class="tutorial-section" id="tutoriel">
+  <div class="tutorial-header">
+    <h2>📖 Tutoriel : Fonctionnement & Exploitation des fichiers (3D / Laser)</h2>
+    <a href="#" style="color:#74b9ff; font-size:0.82rem; text-decoration:none;">↑ Haut de page</a>
+  </div>
+
+  <div class="tuto-grid">
+    <!-- Colonne 1 : Fonctionnement du site -->
+    <div class="tuto-card" id="tuto-utilisation">
+      <h3>1. Utilisation du site & fonctionnement</h3>
+      <p>Ce générateur crée des plaques de pochoir calibrées au format A4 (<strong>210 × 297 mm</strong>) en générant simultanément un maillage 3D extrudé (<code>.stl</code>) et un tracé vectoriel à deux calques (<code>.svg</code>).</p>
+      <ul>
+        <li><strong>Calcul de taille réelle :</strong> La <em>hauteur lettre min</em> règle la hauteur physique de la plus petite lettre de votre ligne (ex. un « e » ou un « a ») pour garantir que la peinture passe sans baver, tout en empêchant le texte de dépasser la largeur A4.</li>
+        <li><strong>Algorithme Anti-Îlots :</strong> Sur un pochoir classique, l'intérieur des lettres fermées (<code>O, A, B, D, P, Q, R, 0, 4, 6, 8, 9</code>) ou des logos tombe dès la découpe. L'outil analyse la matrice de matière par composantes connexes et trace automatiquement des ponts reliant chaque îlot isolé au cadre principal.</li>
+        <li><strong>Traitement d'image :</strong> Toute image importée est convertie en luminance puis seuillée en noir et blanc. Le filtre <em>Nettoyer bruit</em> supprime les micro-trous isolés qui fragiliseraient la buse ou brûleraient au laser.</li>
+        <li><strong>Mode Fusionné vs Séparé :</strong> Décochez <em>Fusionner les lignes</em> pour exporter des bandes individuelles économiques (idéal pour imprimer sur un petit plateau), ou cochez-le pour obtenir une plaque unique monobloc.</li>
+      </ul>
+    </div>
+
+    <!-- Colonne 2 : Exploitation dans le Slicer ou Logiciel Laser -->
+    <div class="tuto-card" id="tuto-slicer">
+      <h3>2. Slicer (3D) & Découpe (Laser)</h3>
+      <p style="margin-bottom:10px;">Sélectionnez votre logiciel pour afficher les réglages recommandés :</p>
+
+      <div class="soft-tabs">
+        <button type="button" class="soft-tab active" data-target="panel-orca">OrcaSlicer / Bambu Studio (STL)</button>
+        <button type="button" class="soft-tab svg-tab" data-target="panel-inkscape">Inkscape (SVG Laser)</button>
+        <button type="button" class="soft-tab gen-tab" data-target="panel-generic">Méthode Générique</button>
+      </div>
+
+      <!-- ORCA SLICER / BAMBU STUDIO -->
+      <div class="soft-panel active" id="panel-orca">
+        <ol>
+          <li><strong>Importation & Placement :</strong> Glissez le fichier <code>.stl</code> sur le plateau. S'il fait 210 mm de large et dépasse en diagonale sur un plateau 220×220 mm, utilisez l'outil <em>Rotation (R)</em> à <strong>45° sur l'axe Z</strong>.</li>
+          <li><strong>Hauteur de couche :</strong> Réglez <code>0.20 mm</code> (soit 3 couches pour un pochoir de 0.6 mm). Activez le générateur de parois <strong>Arachne</strong> (activé par défaut sur Orca/Bambu) pour que les ponts fins de 1.6 mm soient remplis proprement sans vide.</li>
+          <li><strong>Remplissage & Coques :</strong> Mettez <strong>100 % de remplissage rectiligne</strong> (ou 3 à 4 périmètres) afin qu'aucune peinture ne s'infiltre entre les lignes.</li>
+          <li><strong>Adhérence plateau :</strong> Désactivez la bordure (<em>Brim = Aucun</em>), sinon vous devrez ébavurer l'intérieur de chaque lettre au scalpel.</li>
+          <li><strong>Décollage sans déformation :</strong> Laissez impérativement refroidir le plateau sous <strong>35 °C</strong> avant de décoller le PLA, sous peine de gondoler définitivement le pochoir.</li>
+        </ol>
+      </div>
+
+      <!-- INKSCAPE (DÉTAILLÉ) -->
+      <div class="soft-panel" id="panel-inkscape">
+        <ol>
+          <li><strong>Ouverture à l'échelle 1:1 :</strong> Ouvrez le fichier <code>_laser.svg</code> dans Inkscape (<em>Fichier → Ouvrir</em>). Ne redimensionnez pas la page : les dimensions sont déjà encodées en millimètres exacts.</li>
+          <li><strong>Comprendre les 2 calques intégrés :</strong> Ouvrez le panneau des calques (<code>Ctrl + Maj + L</code>). Le fichier est structuré par code couleur :
+            <ul>
+              <li><span class="color-dot" style="background:#ff0000;"></span><strong>Calque <code>decoupe_interieure</code> (Rouge <code>#ff0000</code>) :</strong> Contient les lettres et motifs avec les ponts anti-îlots.</li>
+              <li><span class="color-dot" style="background:#0000ff;"></span><strong>Calque <code>contour_exterieur</code> (Bleu <code>#0000ff</code>) :</strong> Contient le rectangle extérieur de la plaque.</li>
+            </ul>
+          </li>
+          <li><strong>Ordre de découpe impératif :</strong> Configurez toujours votre laser pour découper le <strong>rouge en premier</strong> et le <strong>bleu en dernier</strong>. Si le contour extérieur est coupé avant les lettres, la plaque risque de bouger ou de tomber dans la grille nid d'abeille.</li>
+          <li><strong>Optimisation des chemins (si image vectorisée) :</strong> Sélectionnez les tracés rouges, faites <em>Chemin → Simplifier</em> (<code>Ctrl + L</code>) une seule fois pour lisser les micro-escaliers issus des pixels et accélérer la tête laser.</li>
+          <li><strong>Export vers la machine :</strong> Exportez en <code>SVG simple</code> ou <code>DXF R14</code> pour LightBurn/LaserGRBL, ou utilisez l'extension <em>Gcodetools → Chemin vers G-code</em> directement depuis Inkscape en réglant la puissance laser et la vitesse selon votre matériau (Mylar, carton 300g, PMMA).</li>
+        </ol>
+      </div>
+
+      <!-- MÉTHODE GÉNÉRIQUE -->
+      <div class="soft-panel" id="panel-generic">
+        <p><strong>Principe général quel que soit votre logiciel (Cura, PrusaSlicer, LightBurn, LaserGRBL, RDWorks) :</strong></p>
+        <ul>
+          <li><strong>Pour l'impression 3D (STL) :</strong> Le fichier est un volume fermé manifold en millimètres. Le pochoir étant très fin (0.4 à 1.0 mm), la priorité est d'obtenir un <strong>dessus parfaitement lisse et étanche</strong> : utilisez une buse de 0.4 mm, 100 % de densité, zéro support et zéro bordure intérieure.</li>
+          <li><strong>Pour la découpe Laser / Traceur (SVG) :</strong> Le fichier ne contient aucun remplissage (<code>fill="none"</code>) et uniquement des contours fins (<code>0.1 mm</code>) prêts pour la découpe vectorielle (Mode <em>Line / Cut</em>, jamais <em>Fill / Gravure</em>). Assignez deux passes distinctes via les couleurs : <strong>Rouge = découpe interne</strong> (passe 1), <strong>Bleu = détourage externe</strong> (passe 2).</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
 
 <script>
 const A4_W = 210;
@@ -186,6 +392,46 @@ const a4Canvas = document.getElementById('a4Canvas');
 a4Canvas.width = A4_W * PX_PER_MM;
 a4Canvas.height = A4_H * PX_PER_MM;
 const a4Ctx = a4Canvas.getContext('2d');
+
+// Gestion du Pop-up Tutoriel au démarrage
+const tutoModal = document.getElementById('tutoModal');
+const dontShowCheck = document.getElementById('dontShowTutoAgain');
+
+try {
+  if (localStorage.getItem('pochoir_hide_tuto_modal') === '1') {
+    tutoModal.classList.add('hidden');
+  }
+} catch (e) {}
+
+function closeTutoModal() {
+  try {
+    if (dontShowCheck.checked) {
+      localStorage.setItem('pochoir_hide_tuto_modal', '1');
+    }
+  } catch (e) {}
+  tutoModal.classList.add('hidden');
+}
+
+document.getElementById('btnWantTuto').addEventListener('click', () => {
+  closeTutoModal();
+  document.getElementById('tutoriel').scrollIntoView({ behavior: 'smooth' });
+});
+
+document.getElementById('btnSkipTuto').addEventListener('click', closeTutoModal);
+
+tutoModal.addEventListener('click', (e) => {
+  if (e.target === tutoModal) closeTutoModal();
+});
+
+// Gestion des onglets du tutoriel
+document.querySelectorAll('.soft-tab').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.soft-tab').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('.soft-panel').forEach(p => p.classList.remove('active'));
+    btn.classList.add('active');
+    document.getElementById(btn.dataset.target).classList.add('active');
+  });
+});
 
 async function loadFontFromUrl(url) {
   currentFont = await opentype.load(url);
@@ -395,21 +641,14 @@ function getProcessedImageData(targetH_mm, margin) {
   return { canvas: c, mask, wPx, hPx, w_mm: drawW_mm, h_mm: drawH_mm };
 }
 
-/**
- * ALGORITHME ANTI-ÎLOTS (Détection par composantes connexes + ponts directs)
- * solidMask : Uint8Array (1 = matière plastique, 0 = vide/découpe)
- * Relie itérativement chaque bloc de matière non connecté au cadre extérieur.
- */
 function eliminateFloatingIslands(solidMask, w, h, bridgeWidthPx, directionPref) {
   const halfB = Math.max(1, Math.floor(bridgeWidthPx / 2));
   const labels = new Int32Array(w * h);
   const queue = new Int32Array(w * h);
 
-  // Jusqu'à 80 îlots max par sécurité
   for (let iter = 0; iter < 80; iter++) {
     labels.fill(0);
 
-    // 1. Marquer toute la matière connectée au bord extérieur (label = 1)
     let head = 0, tail = 0;
     for (let x = 0; x < w; x++) {
       if (solidMask[x] === 1 && labels[x] === 0) { labels[x] = 1; queue[tail++] = x; }
@@ -433,7 +672,6 @@ function eliminateFloatingIslands(solidMask, w, h, bridgeWidthPx, directionPref)
       if (y < h - 1 && solidMask[idx + w] === 1 && labels[idx + w] === 0) { labels[idx + w] = 1; queue[tail++] = idx + w; }
     }
 
-    // 2. Chercher le premier pixel de matière orphelin (label === 0 && solidMask === 1)
     let seed = -1;
     for (let i = 0; i < w * h; i++) {
       if (solidMask[i] === 1 && labels[i] === 0) {
@@ -441,9 +679,8 @@ function eliminateFloatingIslands(solidMask, w, h, bridgeWidthPx, directionPref)
         break;
       }
     }
-    if (seed === -1) break; // Plus aucun îlot flottant !
+    if (seed === -1) break;
 
-    // 3. Collecter tous les pixels de cet îlot (label = 2)
     head = 0; tail = 0;
     labels[seed] = 2;
     queue[tail++] = seed;
@@ -457,7 +694,6 @@ function eliminateFloatingIslands(solidMask, w, h, bridgeWidthPx, directionPref)
       if (y < h - 1 && solidMask[idx + w] === 1 && labels[idx + w] === 0) { labels[idx + w] = 2; queue[tail++] = idx + w; }
     }
 
-    // 4. Trouver le rayon droit le plus court reliant un pixel de l'îlot (label 2) à la matière principale (label 1)
     const dirs = directionPref === 'vertical'
       ? [[0, -1], [0, 1], [-1, 0], [1, 0]]
       : (directionPref === 'horizontal' ? [[-1, 0], [1, 0], [0, -1], [0, 1]] : [[0, -1], [0, 1], [-1, 0], [1, 0]]);
@@ -465,7 +701,6 @@ function eliminateFloatingIslands(solidMask, w, h, bridgeWidthPx, directionPref)
     let bestBridge = null;
     let bestScore = Infinity;
 
-    // Échantillonnage des pixels de l'îlot pour rapidité et centrage
     const stepSample = Math.max(1, Math.floor(tail / 150));
     for (let k = 0; k < tail; k += stepSample) {
       const idx = queue[k];
@@ -481,13 +716,10 @@ function eliminateFloatingIslands(solidMask, w, h, bridgeWidthPx, directionPref)
         while (cx >= 0 && cx < w && cy >= 0 && cy < h) {
           const cIdx = cy * w + cx;
           if (labels[cIdx] === 2) {
-            // On traverse encore le même îlot, pas le bord extérieur de l'îlot
             dist = Infinity;
             break;
           }
           if (labels[cIdx] === 1) {
-            // Contact avec la matière principale trouvé !
-            // Pénalité légère si direction non privilégiée
             const dirPenalty = (directionPref !== 'shortest' && dIdx >= 2) ? 1000 : 0;
             const score = dist + dirPenalty;
             if (score < bestScore) {
@@ -503,7 +735,6 @@ function eliminateFloatingIslands(solidMask, w, h, bridgeWidthPx, directionPref)
       }
     }
 
-    // 5. Dessiner le pont dans solidMask
     if (bestBridge) {
       const { x1, y1, x2, y2, dx, dy } = bestBridge;
       const minX = Math.min(x1, x2) - (dy !== 0 ? halfB : 0);
@@ -522,7 +753,6 @@ function eliminateFloatingIslands(solidMask, w, h, bridgeWidthPx, directionPref)
   }
 }
 
-// Vectorisation des contours d'un masque de découpe (1 = trou, 0 = matière) vers chemin SVG en mm
 function traceCutoutMaskToSVGPath(cutoutMask, wPx, hPx) {
   const step = 1 / PX_PER_MM;
   const edges = new Map();
@@ -599,7 +829,6 @@ function getItemsForMode(mode) {
   return { items, margin };
 }
 
-// Construit le bloc pochoir complet avec application de l'anti-îlots sur la matrice binaire
 function buildStencilBlock(mode) {
   const fixedW = document.getElementById('fixedWidth').checked;
   const antiIsland = document.getElementById('antiIslandCheck').checked;
@@ -622,7 +851,6 @@ function buildStencilBlock(mode) {
   c.height = hPx;
   const ctx = c.getContext('2d');
 
-  // Noir (0) = matière plastique, Blanc (255) = découpe
   ctx.fillStyle = '#000000';
   ctx.fillRect(0, 0, wPx, hPx);
 
@@ -642,19 +870,16 @@ function buildStencilBlock(mode) {
     cursorY_mm += it.h_mm + margin;
   });
 
-  // Extraction du masque de matière (1 = plastique, 0 = découpe)
   const imgData = ctx.getImageData(0, 0, wPx, hPx);
   const solidMask = new Uint8Array(wPx * hPx);
   for (let i = 0; i < wPx * hPx; i++) {
     solidMask[i] = imgData.data[i * 4] < 128 ? 1 : 0;
   }
 
-  // Suppression des îlots flottants si activé
   if (antiIsland) {
     const bridgeW_px = Math.max(2, Math.round(bridgeW_mm * PX_PER_MM));
     eliminateFloatingIslands(solidMask, wPx, hPx, bridgeW_px, bridgeDir);
 
-    // Mise à jour du canvas avec les ponts ajoutés
     for (let i = 0; i < wPx * hPx; i++) {
       const val = solidMask[i] ? 0 : 255;
       imgData.data[i * 4] = val;
@@ -665,18 +890,20 @@ function buildStencilBlock(mode) {
     ctx.putImageData(imgData, 0, 0);
   }
 
-  return { canvas: c, solidMask, wPx, hPx, plateW_mm, plateH_mm, antiIsland, items, margin };
+  let labelName = "Bloc";
+  if (mode === 'merged') labelName = "Pochoir complet fusionné";
+  else if (mode === 'image') labelName = "Bloc Image / Logo";
+  else if (typeof mode === 'number') labelName = `Ligne ${mode + 1} (« ${lines[mode].trim().slice(0, 18)} »)`;
+
+  return { canvas: c, solidMask, wPx, hPx, plateW_mm, plateH_mm, antiIsland, items, margin, labelName };
 }
 
-// Export SVG vectoriel 1:1 en mm pour Inkscape / Découpeuse Laser
 function exportBlockSVG(mode) {
   const block = buildStencilBlock(mode);
   if (!block) return;
 
   let innerPaths = "";
 
-  // Si anti-îlots activé ou image présente, on vectorise le masque final (qui inclut les ponts !)
-  // Sinon, on exporte directement les courbes Bézier natives des polices
   const hasImage = block.items.some(it => it.type === 'img');
   if (block.antiIsland || hasImage) {
     const cutoutMask = new Uint8Array(block.wPx * block.hPx);
@@ -713,6 +940,88 @@ ${innerPaths}  </g>
   const label = mode === 'merged' ? 'pochoir_complet' : (mode === 'image' ? 'pochoir_image' : `pochoir_ligne_${mode + 1}`);
   a.download = `${label}_laser.svg`;
   a.click();
+}
+
+function updateEstimator(blocks) {
+  const container = document.getElementById('estimatorContent');
+  if (!blocks || blocks.length === 0) {
+    container.innerHTML = `<div style="color:#888;">Saisissez du texte ou importez une image pour calculer les dimensions et l'estimation PLA.</div>`;
+    return;
+  }
+
+  const thick_mm = parseFloat(document.getElementById('thickness').value) || 0.6;
+  const PLA_DENSITY_G_CM3 = 1.24;
+  const PLA_PRICE_EUR_KG = 20.0;
+  const FILAMENT_RADIUS_MM = 1.75 / 2;
+  const FILAMENT_AREA_MM2 = Math.PI * FILAMENT_RADIUS_MM * FILAMENT_RADIUS_MM;
+  const pixelArea_mm2 = 1 / (PX_PER_MM * PX_PER_MM);
+
+  let totalWeight_g = 0;
+  let totalLength_m = 0;
+  let totalCost_eur = 0;
+  let html = "";
+
+  blocks.forEach(b => {
+    let solidPixels = 0;
+    let boundaryEdges = 0;
+    const w = b.wPx, h = b.hPx, mask = b.solidMask;
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const idx = y * w + x;
+        if (mask[idx] === 1) {
+          solidPixels++;
+          if (y === 0 || mask[idx - w] === 0) boundaryEdges++;
+          if (y === h - 1 || mask[idx + w] === 0) boundaryEdges++;
+          if (x === 0 || mask[idx - 1] === 0) boundaryEdges++;
+          if (x === w - 1 || mask[idx + 1] === 0) boundaryEdges++;
+        }
+      }
+    }
+
+    const solidArea_mm2 = solidPixels * pixelArea_mm2;
+    const volume_mm3 = solidArea_mm2 * thick_mm;
+    const volume_cm3 = volume_mm3 / 1000;
+    const weight_g = volume_cm3 * PLA_DENSITY_G_CM3;
+    const length_m = (volume_mm3 / FILAMENT_AREA_MM2) / 1000;
+    const cost_eur = (weight_g / 1000) * PLA_PRICE_EUR_KG;
+    const cutPerimeter_mm = boundaryEdges * (1 / PX_PER_MM);
+
+    totalWeight_g += weight_g;
+    totalLength_m += length_m;
+    totalCost_eur += cost_eur;
+
+    html += `
+      <div class="est-block">
+        <div style="font-weight:bold; color:#fff;">${b.labelName}</div>
+        <div class="est-grid">
+          <div>📐 Dimensions : <span class="est-val">${b.plateW_mm.toFixed(1)} × ${b.plateH_mm.toFixed(1)} × ${thick_mm} mm</span></div>
+          <div>✂️ Trajet laser : <span class="est-val">${(cutPerimeter_mm / 1000).toFixed(2)} m</span></div>
+          <div>🧵 Filament PLA : <span class="est-val">${weight_g.toFixed(1)} g</span> (${length_m.toFixed(2)} m)</div>
+          <div>💶 Coût moyen PLA : <span class="est-val">${cost_eur.toFixed(2)} €</span></div>
+        </div>
+      </div>
+    `;
+  });
+
+  if (blocks.length > 1) {
+    html += `
+      <div class="est-block" style="border-left-color:#0984e3; background:#161622;">
+        <div style="font-weight:bold; color:#74b9ff;">Total cumulé (${blocks.length} pièces)</div>
+        <div class="est-grid">
+          <div>🧵 Total PLA : <span class="est-val">${totalWeight_g.toFixed(1)} g</span> (${totalLength_m.toFixed(2)} m)</div>
+          <div>💶 Coût total PLA : <span class="est-val">${totalCost_eur.toFixed(2)} €</span></div>
+        </div>
+      </div>
+    `;
+  }
+
+  html += `
+    <div class="est-note">
+      * Estimation pour <strong>impression 3D en PLA</strong> (diamètre 1,75 mm, densité 1,24 g/cm³, remplissage 100 % hors zones découpées) basée sur un tarif moyen de <strong>20 €/kg</strong>. Hors jupe/purge éventuelle.
+    </div>
+  `;
+
+  container.innerHTML = html;
 }
 
 function updateAll() {
@@ -759,6 +1068,8 @@ function updateAll() {
     if (imgB) blocks.push(imgB);
   }
 
+  updateEstimator(blocks);
+
   let yPos_mm = 8;
   let maxBlockH = 0;
 
@@ -789,7 +1100,7 @@ function updateAll() {
     alertBox.textContent = `Attention : l'ensemble dépasse la hauteur d'une feuille A4 (297 mm).`;
   } else if (maxBlockH > 220) {
     alertBox.style.display = 'block';
-    alertBox.textContent = `Info plateau K1C : ce pochoir mesure ${Math.round(maxBlockH)} mm de haut (> 220 mm). Pivotez-le à 45° dans Cura (inutile pour découpeuse laser).`;
+    alertBox.textContent = `Info plateau K1C : ce pochoir mesure ${Math.round(maxBlockH)} mm de haut (> 220 mm). Pivotez-le à 45° dans OrcaSlicer/Cura (inutile pour découpeuse laser).`;
   } else {
     alertBox.style.display = 'none';
   }
